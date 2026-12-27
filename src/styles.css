@@ -16,3 +16,10 @@ footer{border-top:1px solid var(--line);padding:25px 5.5%;display:flex;align-ite
 .poster-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;transition:transform .45s ease}.poster-art:has(.poster-photo){background:#111}.poster-art:has(.poster-photo):before{z-index:2;background:linear-gradient(0deg,#08070bed 0%,transparent 62%)}.poster-art:has(.poster-photo) .poster-grain{z-index:2;pointer-events:none}.poster-art:has(.poster-photo) .poster-mark{display:none}.anime-card:hover .poster-photo{transform:scale(1.04)}
 
 .episode-player{width:100%;max-height:230px;background:#050505;margin:12px 0;aspect-ratio:16/9}.episode-list{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;margin-top:12px}.episode-list>strong{font-size:8px;letter-spacing:2px;color:#c98c98;margin-bottom:3px}.episode-item{display:flex;justify-content:space-between;gap:8px;text-align:left;background:#211a21;border:1px solid #ffffff12;padding:9px 10px;font-size:10px;color:#eee}.episode-item span{color:#9d929a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.episode-active{border-color:#c52b42;background:#351923}.detail-modal{max-height:90vh;overflow:auto}
+
+.refresh-btn{background:none;border:0;color:#bcaeb5;font-size:8px;letter-spacing:1px;cursor:pointer}
+.mobile-drawer{display:none}
+.ongoing-card{cursor:pointer}
+.profile-section{min-height:320px;color:#b8aeb6;font-size:12px}
+.empty-state{border:1px dashed #ffffff20;background:#111015;padding:28px 20px;text-align:center;color:#a79da5;font-size:11px;line-height:1.8}
+@media(max-width:760px){.mobile-drawer{display:flex;position:absolute;z-index:9;top:65px;left:12px;right:12px;flex-direction:column;background:#171218;border:1px solid #ffffff20;box-shadow:0 12px 35px #000b}.mobile-drawer button{background:none;border:0;border-bottom:1px solid #ffffff10;text-align:left;padding:13px 16px;color:#eee;font-size:12px}.mobile-drawer button:last-child{border-bottom:0}}
