@@ -1,114 +1,147 @@
-import { useState, useEffect } from 'react';
-import { Search, Bell, Play, Plus, ChevronRight, Home, Compass, Clock3, Heart, UserRound, Flame, Sparkles, Menu, X } from 'lucide-react';
-
-const anime = [
-  { title: 'Solo Leveling', sub: 'Soya ichidagi daraja', genre: 'Action · Fantasy', year: '2024', tag: 'TRENDDA', tone: 'solo', mark: '影' },
-  { title: 'Demon Slayer', sub: 'Kimetsu no Yaiba', genre: 'Action · Adventure', year: '2024', tag: 'TOP', tone: 'demon', mark: '滅' },
-  { title: 'Jujutsu Kaisen', sub: 'La’natlangan kuchlar', genre: 'Dark fantasy', year: '2023', tag: 'MASHHUR', tone: 'jujutsu', mark: '呪' },
-  { title: 'Spy × Family', sub: 'Soxta oila, haqiqiy sarguzasht', genre: 'Comedy · Action', year: '2024', tag: 'TAVSIYA', tone: 'spy', mark: 'WISE' },
-  { title: 'Attack on Titan', sub: 'So‘nggi jang', genre: 'Drama · Action', year: '2023', tag: 'YAKUNLANGAN', tone: 'titan', mark: '進撃' },
-  { title: 'Blue Lock', sub: 'G‘alaba instinkti', genre: 'Sport · Drama', year: '2024', tag: 'YANGI', tone: 'blue', mark: '青' }
-];
-
-const ongoing = [
-  { title: 'One Piece', episodes: '1122 qism', tone: 'onepiece', mark: '海' },
-  { title: 'My Hero Academia', episodes: '8-mavsum', tone: 'hero', mark: 'PLUS' },
-  { title: 'Dr. Stone', episodes: '4-mavsum', tone: 'stone', mark: '石' },
-  { title: 'Chainsaw Man', episodes: 'Yangi qismlar', tone: 'chainsaw', mark: 'CHAIN' }
-];
+import { useEffect, useMemo, useState } from 'react';
+import { Search, Play, Plus, ChevronRight, Home, Compass, Clock3, Heart, UserRound, Menu, X, CheckCircle2 } from 'lucide-react';
 
 function Poster({ item, large = false }) {
-  return <div className={`poster-art ${item.tone} ${large ? 'poster-large' : ''}`}>
+  return <div className={`poster-art ${large ? 'poster-large' : ''}`}>
     {item.id && <img className="poster-photo" src={'/api/poster/' + item.id} alt={item.title} loading="lazy" />}
+    {!item.id && <span className="poster-mark">Y</span>}
     <div className="poster-grain" />
-    <span className="poster-mark">{item.mark}</span>
     <div className="poster-bottom"><span>YOR FORGER ORIGINAL</span><strong>{item.title}</strong></div>
   </div>;
 }
 
 function App() {
   const [active, setActive] = useState('Bosh sahifa');
-  const [remoteAnime, setRemoteAnime] = useState([]);
-  const [selectedDetail, setSelectedDetail] = useState(null);
-  const [currentEpisode, setCurrentEpisode] = useState(null);
-  useEffect(() => { fetch('/api/anime').then(r => r.ok ? r.json() : []).then(data => { if (Array.isArray(data)) setRemoteAnime(data); }).catch(() => {}); }, []);
+  const [anime, setAnime] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [saved, setSaved] = useState([]);
+  const [saved, setSaved] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('yor-favorites') || '[]'); } catch { return []; }
+  });
   const [selected, setSelected] = useState(null);
-  useEffect(() => { if (!selected?.id) { setSelectedDetail(null); setCurrentEpisode(null); return; } fetch('/api/anime/' + selected.id).then(r => r.ok ? r.json() : null).then(data => { setSelectedDetail(data); setCurrentEpisode(data?.episodes?.[0] || null); }).catch(() => {}); }, [selected?.id]);
-  const catalogItems = remoteAnime.length ? remoteAnime.map(a => ({ ...a, sub: '', genre: a.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan', year: '', tag: a.status === 'ongoing' ? 'ONGOING' : 'YAKUNLANGAN', tone: 'solo', mark: 'Y' })) : anime;
-  const ongoingItems = remoteAnime.length ? catalogItems.filter(a => a.status === 'ongoing') : ongoing;
-  const filtered = catalogItems.filter(a => a.title.toLowerCase().includes(query.toLowerCase()));
+  const [detail, setDetail] = useState(null);
+  const [currentEpisode, setCurrentEpisode] = useState(null);
+  const [mobileMenu, setMobileMenu] = useState(false);
 
-  const toggleSave = title => setSaved(s => s.includes(title) ? s.filter(x => x !== title) : [...s, title]);
+  const loadAnime = async () => {
+    try {
+      setError('');
+      const response = await fetch('/api/anime');
+      if (!response.ok) throw new Error('Katalogni yuklab bo‘lmadi.');
+      const data = await response.json();
+      setAnime(Array.isArray(data) ? data : []);
+    } catch (e) { setError(e.message || 'Server bilan aloqa yo‘q.'); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { loadAnime(); }, []);
+  useEffect(() => { localStorage.setItem('yor-favorites', JSON.stringify(saved)); }, [saved]);
+  useEffect(() => {
+    if (!selected?.id) { setDetail(null); setCurrentEpisode(null); return; }
+    let cancelled = false;
+    fetch('/api/anime/' + selected.id)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (!cancelled) { setDetail(data); setCurrentEpisode(data?.episodes?.[0] || null); } })
+      .catch(() => { if (!cancelled) setDetail(null); });
+    return () => { cancelled = true; };
+  }, [selected?.id]);
+
+  const toggleSave = id => setSaved(list => list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
   const nav = [
-    { label: 'Bosh sahifa', icon: Home }, { label: 'Katalog', icon: Compass },
-    { label: 'Davom etmoqda', icon: Clock3 }, { label: 'Sevimlilar', icon: Heart }
+    { label: 'Bosh sahifa', icon: Home },
+    { label: 'Katalog', icon: Compass },
+    { label: 'Davom etmoqda', icon: Clock3 },
+    { label: 'Yakunlangan', icon: CheckCircle2 },
+    { label: 'Sevimlilar', icon: Heart }
   ];
+  const visibleAnime = useMemo(() => {
+    let list = anime;
+    if (active === 'Davom etmoqda') list = list.filter(a => a.status === 'ongoing');
+    if (active === 'Yakunlangan') list = list.filter(a => a.status === 'completed');
+    if (active === 'Sevimlilar') list = list.filter(a => saved.includes(a.id));
+    if (query.trim()) list = list.filter(a => a.title.toLowerCase().includes(query.trim().toLowerCase()));
+    return list;
+  }, [anime, active, saved, query]);
+  const featured = anime[0] || null;
+  const ongoing = anime.filter(a => a.status === 'ongoing');
+
+  const openSection = label => { setActive(label); setMobileMenu(false); };
 
   return <div className="app-shell">
     <div className="ambient ambient-one" /><div className="ambient ambient-two" />
     <header className="topbar">
-      <button className="mobile-menu icon-btn" aria-label="Menyu"><Menu size={20}/></button>
-      <a className="brand" href="#"><span className="brand-symbol">Y</span><span>YOR<span className="brand-accent"> FORGER</span><small>ANIME UNIVERSE</small></span></a>
-      <nav className="desktop-nav">{nav.map(n => <button key={n.label} className={active === n.label ? 'nav-link active' : 'nav-link'} onClick={() => setActive(n.label)}>{n.label}</button>)}</nav>
+      <button className="mobile-menu icon-btn" aria-label="Menyu" onClick={() => setMobileMenu(v => !v)}>{mobileMenu ? <X size={20}/> : <Menu size={20}/>}</button>
+      <a className="brand" href="#" onClick={e => { e.preventDefault(); openSection('Bosh sahifa'); }}><span className="brand-symbol">Y</span><span>YOR<span className="brand-accent"> FORGER</span><small>ANIME UNIVERSE</small></span></a>
+      <nav className="desktop-nav">{nav.map(n => <button key={n.label} className={active === n.label ? 'nav-link active' : 'nav-link'} onClick={() => openSection(n.label)}>{n.label}</button>)}</nav>
       <div className="top-actions">
         {searchOpen && <input className="search-input" autoFocus placeholder="Anime qidirish..." value={query} onChange={e => setQuery(e.target.value)} />}
-        <button className="icon-btn" aria-label="Qidirish" onClick={() => setSearchOpen(v => !v)}><Search size={19}/></button>
-        <button className="icon-btn notification" aria-label="Bildirishnomalar"><Bell size={19}/><i /></button>
-        <button className="avatar">Y</button>
+        <button className="icon-btn" aria-label="Qidirish" onClick={() => { setSearchOpen(v => !v); setActive('Katalog'); }}><Search size={19}/></button>
+        <button className="avatar" aria-label="Profil" onClick={() => openSection('Profil')}>Y</button>
       </div>
     </header>
 
+    {mobileMenu && <div className="mobile-drawer">{nav.map(n => <button key={n.label} onClick={() => openSection(n.label)}>{n.label}</button>)}</div>}
+
     <main>
-      <section className="hero">
+      {active === 'Bosh sahifa' && <section className="hero">
         <div className="hero-wall">
-          {catalogItems.slice(0, 6).map((a, i) => <div key={a.title} className={`wall-tile wall-${i}`}><Poster item={a}/></div>)}
+          {anime.slice(0, 6).map((a, i) => <div key={a.id} className={`wall-tile wall-${i}`}><Poster item={a}/></div>)}
           <div className="wall-shade" />
         </div>
         <div className="hero-content">
           <div className="eyebrow"><span className="eyebrow-line"/> YANGI OLAM, YANGI HIKOYA</div>
-          <div className="hero-kicker"><Sparkles size={14}/> HAFTANING TAVSIYASI</div>
+          <div className="hero-kicker">YOR FORGER ANIME KUTUBXONASI</div>
           <h1>ANIME<br/><em>OLAMIGA</em><br/>XUSH KELIBSIZ.</h1>
-          <p className="hero-description">Sevimli qahramonlaringiz, unutilmas sarguzashtlar va cheksiz hikoyalar — barchasi bir joyda.</p>
+          <p className="hero-description">Sevimli hikoyalaringiz, yangi qismlar va anime olami — barchasi bir joyda.</p>
           <div className="hero-buttons">
-            <button className="primary-btn" onClick={() => setSelected(anime[0])}><Play size={17} fill="currentColor"/> Tomosha qilish</button>
-            <button className="secondary-btn" onClick={() => toggleSave('Solo Leveling')}><Plus size={18}/> Ro‘yxatga qo‘shish</button>
+            {featured ? <button className="primary-btn" onClick={() => setSelected(featured)}><Play size={17} fill="currentColor"/> Tomosha qilish</button> : <button className="primary-btn" onClick={() => openSection('Katalog')}>Katalogni ko‘rish <ChevronRight size={17}/></button>}
+            {featured && <button className="secondary-btn" onClick={() => toggleSave(featured.id)}><Plus size={18}/> {saved.includes(featured.id) ? 'Ro‘yxatdan olish' : 'Ro‘yxatga qo‘shish'}</button>}
           </div>
-          <div className="hero-meta"><span><i className="meta-dot"/> HD SIFAT</span><span>•</span><span>SUB / DUB</span><span>•</span><span>2026 TANLOVI</span></div>
+          <div className="hero-meta"><span> <i className="meta-dot"/> {anime.length} TA ANIME</span><span>•</span><span>{ongoing.length} TA DAVOM ETMOQDA</span></div>
         </div>
-        <div className="hero-index"><span>01</span><i/><span>04</span></div>
+        <div className="hero-index"><span>01</span><i/><span>{String(Math.max(anime.length, 1)).padStart(2, '0')}</span></div>
         <div className="hero-caption">YOR FORGER <span>— YOUR NEXT ANIME OBSESSION</span></div>
-      </section>
+      </section>}
 
       <section className="stats-strip">
-        <div><Flame size={16}/><span>BUGUNGI TRENDLAR</span></div><p>Anime olamidagi eng sara tanlovlar</p><span className="strip-right">01 / 06</span>
+        <div><span className="meta-dot"/> <span>{active === 'Bosh sahifa' ? 'ANIME KUTUBXONASI' : active.toUpperCase()}</span></div>
+        <p>{loading ? 'Katalog yuklanmoqda...' : error || 'Kanal orqali yuklangan anime va qismlar'}</p>
+        <button className="strip-right refresh-btn" onClick={loadAnime}>YANGILASH ↻</button>
       </section>
 
       <section className="content-section">
-        <div className="section-heading"><div><span className="section-overline">SIZ UCHUN TANLANDI</span><h2>Ommabop <em>anime</em></h2></div><button className="see-all" onClick={() => setActive('Katalog')}>Barchasi <ChevronRight size={16}/></button></div>
-        <div className="anime-grid">{(query ? filtered : catalogItems).map((a, i) => <article className="anime-card" key={a.title} onClick={() => setSelected(a)}>
-          <div className="card-poster"><Poster item={a}/><span className="card-tag">{a.tag}</span><button className={saved.includes(a.title) ? 'save-btn saved' : 'save-btn'} aria-label="Saqlash" onClick={e => {e.stopPropagation(); toggleSave(a.title)}}><Heart size={16} fill={saved.includes(a.title) ? 'currentColor' : 'none'}/></button><button className="card-play"><Play size={18} fill="currentColor"/></button></div>
-          <div className="card-info"><div><h3>{a.title}</h3><p>{a.genre} <span>·</span> {a.year}</p></div><span className="card-number">0{i+1}</span></div>
+        <div className="section-heading"><div><span className="section-overline">{active === 'Sevimlilar' ? 'SIZ SAQLAGAN' : 'YOR FORGER KUTUBXONASI'}</span><h2>{active === 'Bosh sahifa' ? <>Barcha <em>anime</em></> : <>{active} <em>anime</em></>}</h2></div>
+          <button className="see-all" onClick={() => { setActive('Katalog'); setQuery(''); }}>Barchasi <ChevronRight size={16}/></button>
+        </div>
+        <div className="anime-grid">{visibleAnime.map((a, i) => <article className="anime-card" key={a.id} onClick={() => setSelected(a)}>
+          <div className="card-poster"><Poster item={a}/><span className="card-tag">{a.status === 'ongoing' ? 'DAVOM ETMOQDA' : 'YAKUNLANGAN'}</span>
+            <button className={saved.includes(a.id) ? 'save-btn saved' : 'save-btn'} aria-label="Sevimlilarga saqlash" onClick={e => { e.stopPropagation(); toggleSave(a.id); }}><Heart size={16} fill={saved.includes(a.id) ? 'currentColor' : 'none'}/></button>
+            <button className="card-play" aria-label="Tomosha qilish"><Play size={18} fill="currentColor"/></button>
+          </div>
+          <div className="card-info"><div><h3>{a.title}</h3><p>{a.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan'} <span>·</span> {a.episodeCount || 0} qism</p></div><span className="card-number">{String(i + 1).padStart(2, '0')}</span></div>
         </article>)}</div>
-        {query && filtered.length === 0 && <p className="empty-state">Bu nomdagi anime topilmadi.</p>}
+        {!loading && !visibleAnime.length && <div className="empty-state">{error ? 'Katalogni yuklashda xatolik.' : active === 'Sevimlilar' ? 'Hozircha sevimlilarga anime qo‘shilmagan.' : 'Bu bo‘limda hozircha anime yo‘q. Anime yuklash uchun Telegram botdan foydalaning.'}</div>}
       </section>
 
-      <section className="ongoing-section">
-        <div className="section-heading"><div><span className="section-overline">YANGI QISMLAR CHIQMOQDA</span><h2>Davom <em>etmoqda</em></h2></div><button className="see-all" onClick={() => setActive('Davom etmoqda')}>Barchasi <ChevronRight size={16}/></button></div>
-        <div className="ongoing-grid">{ongoingItems.map((a, i) => <article className="ongoing-card" key={a.title}><div className={`ongoing-art ${a.tone}`}><span>{a.mark}</span><small>YOR FORGER</small></div><div className="ongoing-info"><strong>{a.title}</strong><span>{a.episodes}</span><div className="progress"><i style={{width: [72, 48, 85, 30][i] + '%'}}/></div></div><span className="live-dot"/></article>)}</div>
-      </section>
+      {active === 'Bosh sahifa' && <section className="ongoing-section">
+        <div className="section-heading"><div><span className="section-overline">YANGI QISMLAR CHIQMOQDA</span><h2>Davom <em>etmoqda</em></h2></div><button className="see-all" onClick={() => openSection('Davom etmoqda')}>Barchasi <ChevronRight size={16}/></button></div>
+        <div className="ongoing-grid">{ongoing.slice(0, 4).map(a => <article className="ongoing-card" key={a.id} onClick={() => setSelected(a)}><div className="ongoing-art"><span>Y</span><small>YOR FORGER</small></div><div className="ongoing-info"><strong>{a.title}</strong><span>{a.episodeCount || 0} qism</span><div className="progress"><i style={{width:'100%'}}/></div></div><span className="live-dot"/></article>)}</div>
+        {!ongoing.length && <p className="empty-state">Hozircha davom etayotgan anime yo‘q.</p>}
+      </section>}
 
-      <section className="quote-banner"><div className="quote-symbol">“</div><div><span className="section-overline">YOR FORGER MANIFESTI</span><h2>Har bir hikoya — <em>yangi dunyo.</em></h2><p>O‘zingizga munosib sarguzashtni toping.</p></div><span className="quote-kanji">物語</span></section>
+      {active === 'Profil' && <section className="content-section profile-section"><div className="section-heading"><div><span className="section-overline">YOR FORGER</span><h2>Foydalanuvchi <em>profili</em></h2></div></div><p>Sevimli anime ro‘yxatingiz ushbu qurilmada saqlanadi.</p><p>Sevimlilar: {saved.length} ta</p></section>}
+      {active === 'Bosh sahifa' && <section className="quote-banner"><div className="quote-symbol">“</div><div><span className="section-overline">YOR FORGER MANIFESTI</span><h2>Har bir hikoya — <em>yangi dunyo.</em></h2><p>O‘zingizga munosib sarguzashtni toping.</p></div><span className="quote-kanji">物語</span></section>}
     </main>
 
     <footer><a className="brand footer-brand" href="#"><span className="brand-symbol">Y</span><span>YOR<span className="brand-accent"> FORGER</span><small>ANIME UNIVERSE</small></span></a><p>© 2026 YOR FORGER. BARCHA HIKOYA VAQTIDAN TASHQARI.</p><div><a href="#">Telegram</a><a href="#">Aloqa</a></div></footer>
+    <nav className="mobile-nav">{nav.slice(0, 4).map(n => {const Icon=n.icon; return <button key={n.label} className={active===n.label?'mobile-active':''} onClick={()=>openSection(n.label)}><Icon size={19}/><span>{n.label}</span></button>})}<button onClick={() => openSection('Sevimlilar')}><Heart size={19}/><span>Sevimlilar</span></button></nav>
 
-    <nav className="mobile-nav">{nav.map(n => {const Icon=n.icon; return <button key={n.label} className={active===n.label?'mobile-active':''} onClick={()=>setActive(n.label)}><Icon size={19}/><span>{n.label}</span></button>})}<button><UserRound size={19}/><span>Profil</span></button></nav>
-
-    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.sub || (selected.status === 'ongoing' ? 'Davom etmoqda' : 'Anime katalogi')} · {selectedDetail?.episodes?.length || selected.episodeCount || 0} qism</p>{currentEpisode && <video className="episode-player" controls playsInline src={'/api/anime/' + selected.id + '/episodes/' + currentEpisode.id + '/video'} />}{selectedDetail?.episodes?.length > 0 ? <div className="episode-list"><strong>QISMLAR</strong>{selectedDetail.episodes.map(ep => <button key={ep.id} className={currentEpisode?.id === ep.id ? 'episode-item episode-active' : 'episode-item'} onClick={() => setCurrentEpisode(ep)}>{ep.number}-qism <span>{ep.caption}</span></button>)}</div> : <p>Hozircha qismlar yuklanmagan.</p>}</div></div></div>}
+    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan'} · {detail?.episodes?.length || selected.episodeCount || 0} qism</p>
+      {currentEpisode && <video className="episode-player" controls playsInline preload="metadata" src={'/api/anime/' + selected.id + '/episodes/' + currentEpisode.id + '/video'} />}
+      {detail?.episodes?.length > 0 ? <div className="episode-list"><strong>QISMLAR</strong>{detail.episodes.map(ep => <button key={ep.id} className={currentEpisode?.id === ep.id ? 'episode-item episode-active' : 'episode-item'} onClick={() => setCurrentEpisode(ep)}>{ep.number}-qism <span>{ep.caption}</span></button>)}</div> : <p>Hozircha qismlar yuklanmagan yoki ma’lumot olinmoqda.</p>}
+    </div></div></div>}
   </div>;
 }
-
 export default App;
