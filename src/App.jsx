@@ -32,11 +32,11 @@ function App() {
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [currentEpisode, setCurrentEpisode] = useState(null);
   useEffect(() => { fetch('/api/anime').then(r => r.ok ? r.json() : []).then(data => { if (Array.isArray(data)) setRemoteAnime(data); }).catch(() => {}); }, []);
-  useEffect(() => { if (!selected?.id) { setSelectedDetail(null); setCurrentEpisode(null); return; } fetch('/api/anime/' + selected.id).then(r => r.ok ? r.json() : null).then(data => { setSelectedDetail(data); setCurrentEpisode(data?.episodes?.[0] || null); }).catch(() => {}); }, [selected?.id]);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [saved, setSaved] = useState([]);
   const [selected, setSelected] = useState(null);
+  useEffect(() => { if (!selected?.id) { setSelectedDetail(null); setCurrentEpisode(null); return; } fetch('/api/anime/' + selected.id).then(r => r.ok ? r.json() : null).then(data => { setSelectedDetail(data); setCurrentEpisode(data?.episodes?.[0] || null); }).catch(() => {}); }, [selected?.id]);
   const catalogItems = remoteAnime.length ? remoteAnime.map(a => ({ ...a, sub: '', genre: a.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan', year: '', tag: a.status === 'ongoing' ? 'ONGOING' : 'YAKUNLANGAN', tone: 'solo', mark: 'Y' })) : anime;
   const ongoingItems = remoteAnime.length ? catalogItems.filter(a => a.status === 'ongoing') : ongoing;
   const filtered = catalogItems.filter(a => a.title.toLowerCase().includes(query.toLowerCase()));
