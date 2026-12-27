@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, Bell, Play, Plus, ChevronRight, Home, Compass, Clock3, Heart, UserRound, Flame, Sparkles, Menu, X } from 'lucide-react';
 
 const anime = [
@@ -19,6 +19,7 @@ const ongoing = [
 
 function Poster({ item, large = false }) {
   return <div className={`poster-art ${item.tone} ${large ? 'poster-large' : ''}`}>
+    {item.id && <img className="poster-photo" src={'/api/poster/' + item.id} alt={item.title} loading="lazy" />}
     <div className="poster-grain" />
     <span className="poster-mark">{item.mark}</span>
     <div className="poster-bottom"><span>YOR FORGER ORIGINAL</span><strong>{item.title}</strong></div>
@@ -27,11 +28,15 @@ function Poster({ item, large = false }) {
 
 function App() {
   const [active, setActive] = useState('Bosh sahifa');
+  const [remoteAnime, setRemoteAnime] = useState([]);
+  useEffect(() => { fetch('/api/anime').then(r => r.ok ? r.json() : []).then(data => { if (Array.isArray(data)) setRemoteAnime(data); }).catch(() => {}); }, []);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [saved, setSaved] = useState([]);
   const [selected, setSelected] = useState(null);
-  const filtered = anime.filter(a => a.title.toLowerCase().includes(query.toLowerCase()));
+  const catalogItems = remoteAnime.length ? remoteAnime.map(a => ({ ...a, sub: '', genre: a.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan', year: '', tag: a.status === 'ongoing' ? 'ONGOING' : 'YAKUNLANGAN', tone: 'solo', mark: 'Y' })) : anime;
+  const ongoingItems = remoteAnime.length ? catalogItems.filter(a => a.status === 'ongoing') : ongoing;
+  const filtered = catalogItems.filter(a => a.title.toLowerCase().includes(query.toLowerCase()));
 
   const toggleSave = title => setSaved(s => s.includes(title) ? s.filter(x => x !== title) : [...s, title]);
   const nav = [
@@ -56,7 +61,7 @@ function App() {
     <main>
       <section className="hero">
         <div className="hero-wall">
-          {anime.map((a, i) => <div key={a.title} className={`wall-tile wall-${i}`}><Poster item={a}/></div>)}
+          {catalogItems.slice(0, 6).map((a, i) => <div key={a.title} className={`wall-tile wall-${i}`}><Poster item={a}/></div>)}
           <div className="wall-shade" />
         </div>
         <div className="hero-content">
@@ -80,7 +85,7 @@ function App() {
 
       <section className="content-section">
         <div className="section-heading"><div><span className="section-overline">SIZ UCHUN TANLANDI</span><h2>Ommabop <em>anime</em></h2></div><button className="see-all" onClick={() => setActive('Katalog')}>Barchasi <ChevronRight size={16}/></button></div>
-        <div className="anime-grid">{(query ? filtered : anime).map((a, i) => <article className="anime-card" key={a.title} onClick={() => setSelected(a)}>
+        <div className="anime-grid">{(query ? filtered : catalogItems).map((a, i) => <article className="anime-card" key={a.title} onClick={() => setSelected(a)}>
           <div className="card-poster"><Poster item={a}/><span className="card-tag">{a.tag}</span><button className={saved.includes(a.title) ? 'save-btn saved' : 'save-btn'} aria-label="Saqlash" onClick={e => {e.stopPropagation(); toggleSave(a.title)}}><Heart size={16} fill={saved.includes(a.title) ? 'currentColor' : 'none'}/></button><button className="card-play"><Play size={18} fill="currentColor"/></button></div>
           <div className="card-info"><div><h3>{a.title}</h3><p>{a.genre} <span>·</span> {a.year}</p></div><span className="card-number">0{i+1}</span></div>
         </article>)}</div>
@@ -89,7 +94,7 @@ function App() {
 
       <section className="ongoing-section">
         <div className="section-heading"><div><span className="section-overline">YANGI QISMLAR CHIQMOQDA</span><h2>Davom <em>etmoqda</em></h2></div><button className="see-all" onClick={() => setActive('Davom etmoqda')}>Barchasi <ChevronRight size={16}/></button></div>
-        <div className="ongoing-grid">{ongoing.map((a, i) => <article className="ongoing-card" key={a.title}><div className={`ongoing-art ${a.tone}`}><span>{a.mark}</span><small>YOR FORGER</small></div><div className="ongoing-info"><strong>{a.title}</strong><span>{a.episodes}</span><div className="progress"><i style={{width: [72, 48, 85, 30][i] + '%'}}/></div></div><span className="live-dot"/></article>)}</div>
+        <div className="ongoing-grid">{ongoingItems.map((a, i) => <article className="ongoing-card" key={a.title}><div className={`ongoing-art ${a.tone}`}><span>{a.mark}</span><small>YOR FORGER</small></div><div className="ongoing-info"><strong>{a.title}</strong><span>{a.episodes}</span><div className="progress"><i style={{width: [72, 48, 85, 30][i] + '%'}}/></div></div><span className="live-dot"/></article>)}</div>
       </section>
 
       <section className="quote-banner"><div className="quote-symbol">“</div><div><span className="section-overline">YOR FORGER MANIFESTI</span><h2>Har bir hikoya — <em>yangi dunyo.</em></h2><p>O‘zingizga munosib sarguzashtni toping.</p></div><span className="quote-kanji">物語</span></section>
@@ -99,7 +104,7 @@ function App() {
 
     <nav className="mobile-nav">{nav.map(n => {const Icon=n.icon; return <button key={n.label} className={active===n.label?'mobile-active':''} onClick={()=>setActive(n.label)}><Icon size={19}/><span>{n.label}</span></button>})}<button><UserRound size={19}/><span>Profil</span></button></nav>
 
-    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.sub} · {selected.genre} · {selected.year}</p><button className="primary-btn"><Play size={16} fill="currentColor"/> Tomosha qilish</button></div></div></div>}
+    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.sub || (selected.status === 'ongoing' ? 'Davom etmoqda' : 'Anime katalogi')} · {selected.episodeCount || selected.episodes?.length || 0} qism</p><button className="primary-btn"><Play size={16} fill="currentColor"/> Tomosha qilish</button></div></div></div>}
   </div>;
 }
 
