@@ -39,6 +39,19 @@ Quyidagi o‘zgaruvchilarni sozlang:
 
 `/data` uchun persistent volume ulang. Bot tokenini GitHub'ga yoki chatga joylamang. Bitta bot tokeni bilan bir vaqtda faqat bitta polling server ishlasin.
 
+## 200 MB–1 GB videolarni qo‘llash
+
+Standart Telegram Bot API katta fayllarni bot orqali yuklab olishga cheklov qo‘yadi. 200 MB–1 GB epizodlar uchun alohida **Local Telegram Bot API serveri** kerak. Serverni Railway’da alohida service sifatida ishga tushiring (Telegram rasmiy `telegram-bot-api` server Docker image’idan foydalaning), unga doimiy volume ulang va quyidagilarni sozlang:
+
+- `TELEGRAM_API_ID` — my.telegram.org saytidan olingan API ID.
+- `TELEGRAM_API_HASH` — my.telegram.org API Hash.
+- Serverni local mode bilan ishga tushiring: `--local --http-ip-address=0.0.0.0 --http-port=8081`.
+- Railway private networking orqali server manzili, masalan `http://<service-name>.railway.internal:8081`, asosiy bot service’iga beriladi.
+
+Asosiy Yor Forger service’ining Variables qismiga `TELEGRAM_API_BASE_URL=http://<service-name>.railway.internal:8081` qo‘shing. `BOT_TOKEN` ikkala joyda bir xil bo‘lishi kerak. Local Bot API serveriga tokenni birinchi marta ulashda uning ko‘rsatmalariga amal qiling. Bitta token bilan faqat bitta bot polling jarayoni ishlasin.
+
+Local Bot API serverining local rejimi katta fayllarni yuklab olishga imkon beradi; 1 GB epizodlar uchun server volume’i va trafik zaxirasini yetarli qiling. Hozirgi kod konfiguratsiyasi tayyor, ammo Railway’da ushbu alohida server va environment variables sozlanmaguncha katta videolar ishlamaydi.
+
 ## API
 - `GET /api/health` — server va kanal sozlamasi holati.
 - `GET /api/anime` — anime katalogi.
