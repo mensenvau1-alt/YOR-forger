@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Play, Plus, ChevronRight, Home, Compass, Clock3, Heart, UserRound, Menu, X, CheckCircle2 } from 'lucide-react';
 
 const isOngoing = status => ['ongoing', 'davom etmoqda'].includes(String(status || '').trim().toLowerCase());
