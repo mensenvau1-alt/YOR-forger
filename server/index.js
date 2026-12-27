@@ -35,7 +35,8 @@ const persist = () => {
 };
 const isAdmin = id => ADMIN_IDS.has(String(id));
 const safeText = value => String(value || '').trim().slice(0, 180);
-const bot = BOT_TOKEN ? new TelegramBot(BOT_TOKEN, { polling: true }) : null;
+const TELEGRAM_API_BASE_URL = (process.env.TELEGRAM_API_BASE_URL || 'https://api.telegram.org').replace(/\\/$/, '');
+const bot = BOT_TOKEN ? new TelegramBot(BOT_TOKEN, { polling: true, baseApiUrl: TELEGRAM_API_BASE_URL }) : null;
 
 // Channel posts do not expose the personal Telegram account that forwarded them.
 // Therefore this workflow intentionally permits one active upload at a time.
@@ -249,7 +250,13 @@ app.get('/api/anime/:id/episodes/:episodeId/video', async (req, res) => {
     Readable.fromWeb(upstream.body).on('error', () => res.destroy()).pipe(res);
   } catch (error) {
     console.error('Video stream error:', error);
-    if (!res.headersSent) res.status(502).json({ error: 'Telegram faylini olish imkonsiz' });
+    if (!res.headersSent) {
+      const detail = error?.response?.body?.description || error?.message || '';
+      const tooLarge = /file is too big|file_too_big/i.test(detail);
+      res.status(502).json({ error: tooLarge
+        ? 'Video hajmi Telegram standart API chegarasidan katta. Katta videolar uchun Local Bot API serverini ulang.'
+        : 'Telegram faylini olish imkonsiz' });
+    }
     else res.destroy();
   }
 });
