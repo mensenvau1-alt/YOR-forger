@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, Play, Plus, ChevronRight, Home, Compass, Clock3, Heart, UserRound, Menu, X, CheckCircle2 } from 'lucide-react';
 
+const isOngoing = status => ['ongoing', 'davom etmoqda'].includes(String(status || '').trim().toLowerCase());
+
 function Poster({ item, large = false }) {
   return <div className={`poster-art ${large ? 'poster-large' : ''}`}>
     {item.id && <img className="poster-photo" src={'/api/poster/' + item.id} alt={item.title} loading="lazy" />}
@@ -58,14 +60,14 @@ function App() {
   ];
   const visibleAnime = useMemo(() => {
     let list = anime;
-    if (active === 'Davom etmoqda') list = list.filter(a => a.status === 'ongoing');
+    if (active === 'Davom etmoqda') list = list.filter(a => isOngoing(a.status));
     if (active === 'Yakunlangan') list = list.filter(a => a.status === 'completed');
     if (active === 'Sevimlilar') list = list.filter(a => saved.includes(a.id));
     if (query.trim()) list = list.filter(a => a.title.toLowerCase().includes(query.trim().toLowerCase()));
     return list;
   }, [anime, active, saved, query]);
   const featured = anime[0] || null;
-  const ongoing = anime.filter(a => a.status === 'ongoing');
+  const ongoing = anime.filter(a => isOngoing(a.status));
 
   const openSection = label => { setActive(label); setMobileMenu(false); };
 
@@ -116,11 +118,11 @@ function App() {
           <button className="see-all" onClick={() => { setActive('Katalog'); setQuery(''); }}>Barchasi <ChevronRight size={16}/></button>
         </div>
         <div className="anime-grid">{visibleAnime.map((a, i) => <article className="anime-card" key={a.id} onClick={() => setSelected(a)}>
-          <div className="card-poster"><Poster item={a}/><span className="card-tag">{a.status === 'ongoing' ? 'DAVOM ETMOQDA' : 'YAKUNLANGAN'}</span>
+          <div className="card-poster"><Poster item={a}/><span className="card-tag">{isOngoing(a.status) ? 'DAVOM ETMOQDA' : 'YAKUNLANGAN'}</span>
             <button className={saved.includes(a.id) ? 'save-btn saved' : 'save-btn'} aria-label="Sevimlilarga saqlash" onClick={e => { e.stopPropagation(); toggleSave(a.id); }}><Heart size={16} fill={saved.includes(a.id) ? 'currentColor' : 'none'}/></button>
             <button className="card-play" aria-label="Tomosha qilish"><Play size={18} fill="currentColor"/></button>
           </div>
-          <div className="card-info"><div><h3>{a.title}</h3><p>{a.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan'} <span>·</span> {a.episodeCount || 0} qism</p></div><span className="card-number">{String(i + 1).padStart(2, '0')}</span></div>
+          <div className="card-info"><div><h3>{a.title}</h3><p>{isOngoing(a.status) ? 'Davom etmoqda' : 'Yakunlangan'} <span>·</span> {a.episodeCount || 0} qism</p></div><span className="card-number">{String(i + 1).padStart(2, '0')}</span></div>
         </article>)}</div>
         {!loading && !visibleAnime.length && <div className="empty-state">{error ? 'Katalogni yuklashda xatolik.' : active === 'Sevimlilar' ? 'Hozircha sevimlilarga anime qo‘shilmagan.' : 'Bu bo‘limda hozircha anime yo‘q. Anime yuklash uchun Telegram botdan foydalaning.'}</div>}
       </section>
@@ -138,7 +140,7 @@ function App() {
     <footer><a className="brand footer-brand" href="#"><span className="brand-symbol">Y</span><span>YOR<span className="brand-accent"> FORGER</span><small>ANIME UNIVERSE</small></span></a><p>© 2026 YOR FORGER. BARCHA HIKOYA VAQTIDAN TASHQARI.</p><div><a href="#">Telegram</a><a href="#">Aloqa</a></div></footer>
     <nav className="mobile-nav">{nav.slice(0, 4).map(n => {const Icon=n.icon; return <button key={n.label} className={active===n.label?'mobile-active':''} onClick={()=>openSection(n.label)}><Icon size={19}/><span>{n.label}</span></button>})}<button onClick={() => openSection('Sevimlilar')}><Heart size={19}/><span>Sevimlilar</span></button></nav>
 
-    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.status === 'ongoing' ? 'Davom etmoqda' : 'Yakunlangan'} · {detail?.episodes?.length || selected.episodeCount || 0} qism</p>
+    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{isOngoing(selected.status) ? 'Davom etmoqda' : 'Yakunlangan'} · {detail?.episodes?.length || selected.episodeCount || 0} qism</p>
       {currentEpisode && <video className="episode-player" controls playsInline preload="metadata" src={'/api/anime/' + selected.id + '/episodes/' + currentEpisode.id + '/video'} />}
       {detail?.episodes?.length > 0 ? <div className="episode-list"><strong>QISMLAR</strong>{detail.episodes.map(ep => <button key={ep.id} className={currentEpisode?.id === ep.id ? 'episode-item episode-active' : 'episode-item'} onClick={() => setCurrentEpisode(ep)}>{ep.number}-qism <span>{ep.caption}</span></button>)}</div> : <p>Hozircha qismlar yuklanmagan yoki ma’lumot olinmoqda.</p>}
     </div></div></div>}
