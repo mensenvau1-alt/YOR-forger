@@ -47,12 +47,12 @@ const statusKeyboard = {
     resize_keyboard: true
   }
 };
-const adminKeyboard = {
+const adminKeyboard = () => ({
   reply_markup: {
     keyboard: [[{ text: '🎬 Anime yuklash' }], [{ text: '🔗 Kanalni ulash' }]],
     resize_keyboard: true
   }
-};
+});
 const tellAdmin = (text, extra = {}) => activeUpload?.chatId
   ? bot.sendMessage(activeUpload.chatId, text, extra)
   : Promise.resolve();
@@ -61,7 +61,7 @@ if (bot) {
   bot.onText(/^\/start(?:\s+.*)?$/, async msg => {
     const webButton = WEBAPP_URL ? [{ text: '📺 Yor Forger ilovasini ochish', web_app: { url: WEBAPP_URL } }] : [];
     const keyboard = isAdmin(msg.from.id)
-      ? [...webButton.map(x => [x]), ...adminKeyboard.reply_markup.keyboard]
+      ? [...webButton.map(x => [x]), ...adminKeyboard().reply_markup.keyboard]
       : webButton.map(x => [x]);
     await bot.sendMessage(msg.chat.id,
       isAdmin(msg.from.id)
@@ -75,7 +75,7 @@ if (bot) {
     if (!catalog.channelId) return bot.sendMessage(msg.chat.id, 'Avval «Kanalni ulash» tugmasini bosing.');
     if (activeUpload) return bot.sendMessage(msg.chat.id, 'Hozir boshqa anime yuklanmoqda. Avval uni yakunlang yoki bekor qiling.');
     activeUpload = { adminId: String(msg.from.id), chatId: msg.chat.id, step: 'title', animeId: null };
-    await bot.sendMessage(msg.chat.id, 'Anime nomini ulangan kanalga yuboring yoki boshqa kanaldan shu kanalga forward qiling. Bot nomni qabul qilgach xabar beradi.', adminKeyboard);
+    await bot.sendMessage(msg.chat.id, 'Anime nomini ulangan kanalga yuboring yoki boshqa kanaldan shu kanalga forward qiling. Bot nomni qabul qilgach xabar beradi.', adminKeyboard());
   };
 
   bot.onText(/^\/new$/, beginUpload);
@@ -105,7 +105,7 @@ if (bot) {
     await persist();
     const count = anime.episodes.length;
     activeUpload = null;
-    await bot.sendMessage(msg.chat.id, (status === 'ongoing' ? '🔴 Davom etmoqda' : '✅ Yakunlangan') + ': ' + anime.title + '. Jami qismlar: ' + count + '. Anime katalogga saqlandi.', adminKeyboard);
+    await bot.sendMessage(msg.chat.id, (status === 'ongoing' ? '🔴 Davom etmoqda' : '✅ Yakunlangan') + ': ' + anime.title + '. Jami qismlar: ' + count + '. Anime katalogga saqlandi.', adminKeyboard());
   };
 
   bot.on('message', async msg => {
@@ -118,7 +118,7 @@ if (bot) {
     }
     if (text === '❌ Bekor qilish' || text === '/cancel') {
       if (activeUpload?.adminId === String(msg.from.id)) activeUpload = null;
-      return bot.sendMessage(msg.chat.id, 'Yuklash bekor qilindi.', adminKeyboard);
+      return bot.sendMessage(msg.chat.id, 'Yuklash bekor qilindi.', adminKeyboard());
     }
     if (text === '🔴 Davom etmoqda') return finishUpload(msg, 'ongoing');
     if (text === '✅ Yakunlangan') return finishUpload(msg, 'completed');
@@ -136,7 +136,7 @@ if (bot) {
         await persist();
         const chatId = channelBindingAdmin.chatId;
         channelBindingAdmin = null;
-        await bot.sendMessage(chatId, '✅ Kanal muvaffaqiyatli ulandi. Endi «Anime yuklash» tugmasini bosib materiallarni shu kanalga yuborishingiz mumkin.', adminKeyboard);
+        await bot.sendMessage(chatId, '✅ Kanal muvaffaqiyatli ulandi. Endi «Anime yuklash» tugmasini bosib materiallarni shu kanalga yuborishingiz mumkin.', adminKeyboard());
         return;
       }
 
