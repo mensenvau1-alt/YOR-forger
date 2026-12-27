@@ -29,7 +29,10 @@ function Poster({ item, large = false }) {
 function App() {
   const [active, setActive] = useState('Bosh sahifa');
   const [remoteAnime, setRemoteAnime] = useState([]);
+  const [selectedDetail, setSelectedDetail] = useState(null);
+  const [currentEpisode, setCurrentEpisode] = useState(null);
   useEffect(() => { fetch('/api/anime').then(r => r.ok ? r.json() : []).then(data => { if (Array.isArray(data)) setRemoteAnime(data); }).catch(() => {}); }, []);
+  useEffect(() => { if (!selected?.id) { setSelectedDetail(null); setCurrentEpisode(null); return; } fetch('/api/anime/' + selected.id).then(r => r.ok ? r.json() : null).then(data => { setSelectedDetail(data); setCurrentEpisode(data?.episodes?.[0] || null); }).catch(() => {}); }, [selected?.id]);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [saved, setSaved] = useState([]);
@@ -104,7 +107,7 @@ function App() {
 
     <nav className="mobile-nav">{nav.map(n => {const Icon=n.icon; return <button key={n.label} className={active===n.label?'mobile-active':''} onClick={()=>setActive(n.label)}><Icon size={19}/><span>{n.label}</span></button>})}<button><UserRound size={19}/><span>Profil</span></button></nav>
 
-    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.sub || (selected.status === 'ongoing' ? 'Davom etmoqda' : 'Anime katalogi')} · {selected.episodeCount || selected.episodes?.length || 0} qism</p><button className="primary-btn"><Play size={16} fill="currentColor"/> Tomosha qilish</button></div></div></div>}
+    {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><div className="detail-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X size={20}/></button><Poster item={selected} large/><div className="modal-copy"><span className="section-overline">ANIME MA’LUMOTI</span><h2>{selected.title}</h2><p>{selected.sub || (selected.status === 'ongoing' ? 'Davom etmoqda' : 'Anime katalogi')} · {selectedDetail?.episodes?.length || selected.episodeCount || 0} qism</p>{currentEpisode && <video className="episode-player" controls playsInline src={'/api/anime/' + selected.id + '/episodes/' + currentEpisode.id + '/video'} />}{selectedDetail?.episodes?.length > 0 ? <div className="episode-list"><strong>QISMLAR</strong>{selectedDetail.episodes.map(ep => <button key={ep.id} className={currentEpisode?.id === ep.id ? 'episode-item episode-active' : 'episode-item'} onClick={() => setCurrentEpisode(ep)}>{ep.number}-qism <span>{ep.caption}</span></button>)}</div> : <p>Hozircha qismlar yuklanmagan.</p>}</div></div></div>}
   </div>;
 }
 
