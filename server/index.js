@@ -113,7 +113,7 @@ function verifyTelegramInitData(initData) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 app.get('/api/health', (_req, res) => res.json({ ok: true, botConfigured: Boolean(bot), catalogCount: catalog.anime.length }));
-app.get('/api/anime', (_req, res) => res.json(catalog.anime.map(({ episodes, ...a }) => ({ ...a, episodeCount: episodes.length }))));
+app.get('/api/anime', (_req, res) => res.json(catalog.anime.map(({ episodes, posterFileId, ...a }) => ({ ...a, episodeCount: episodes.length }))));
 app.get('/api/anime/:id', (req, res) => {
   const a = catalog.anime.find(x => x.id === req.params.id);
   if (!a) return res.status(404).json({ error: 'Anime topilmadi' });
@@ -124,8 +124,15 @@ app.get('/api/anime/:id/episodes/:episodeId/video', async (req, res) => {
   const a = catalog.anime.find(x => x.id === req.params.id);
   const ep = a?.episodes.find(x => x.id === req.params.episodeId);
   if (!ep) return res.status(404).json({ error: 'Qism topilmadi' });
-  try { res.redirect(302, await bot.getFileLink(ep.fileId)); }
-  catch { res.status(502).json({ error: 'Telegram faylini olish imkonsiz' }); }
+  try {
+    const fileUrl = await bot.getFileLink(ep.fileId);
+    const upstream = await fetch(fileUrl);
+    if (!upstream.ok) return res.status(502).json({ error: 'Telegram faylini olish imkonsiz' });
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'video/mp4');
+    if (upstream.headers.get('content-length')) res.setHeader('Content-Length', upstream.headers.get('content-length'));
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    upstream.body.pipeTo(new WritableStream({ write(chunk) { res.write(Buffer.from(chunk)); }, close() { res.end(); }, abort() { res.end(); } })).catch(() => res.end());
+  } catch { res.status(502).json({ error: 'Telegram faylini olish imkonsiz' }); }
 });
 app.get('/api/admin/check', (req, res) => {
   const initData = req.header('x-telegram-init-data') || '';
@@ -137,7 +144,14 @@ app.get('/api/poster/:id', async (req, res) => {
   if (!bot) return res.status(503).end();
   const a = catalog.anime.find(x => x.id === req.params.id);
   if (!a?.posterFileId) return res.status(404).end();
-  try { res.redirect(302, await bot.getFileLink(a.posterFileId)); } catch { res.status(502).end(); }
+  try {
+    const upstream = await fetch(await bot.getFileLink(a.posterFileId));
+    if (!upstream.ok) return res.status(502).end();
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    res.end(buffer);
+  } catch { res.status(502).end(); }
 });
 app.use(express.static(path.join(root, 'dist')));
 app.get('*', (_req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
