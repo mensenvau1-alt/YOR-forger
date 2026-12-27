@@ -43,7 +43,7 @@ let activeUpload = null;
 let channelBindingAdmin = null;
 const statusKeyboard = {
   reply_markup: {
-    keyboard: [[{ text: '🔴 Davom etmoqda' }, { text: '✅ Yakunlangan' }], [{ text: '❌ Bekor qilish' }],
+    keyboard: [[{ text: '🔴 Davom etmoqda' }, { text: '✅ Yakunlangan' }], [{ text: '❌ Bekor qilish' }]],
     resize_keyboard: true
   }
 };
